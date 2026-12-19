@@ -268,6 +268,10 @@ pub const Window = struct {
         self.backend.presentFramebuffer(&framebuffer.backend, options);
     }
 
+    pub fn getRefreshRate(self: *Window) ?f32 {
+        return self.backend.getRefreshRate();
+    }
+
     /// `options` must be the same as passed in `CreateWindowOptions.gl_options`.
     ///
     /// Must be destroyed before the window.

@@ -83,6 +83,7 @@ pub var globals: struct {
     libEGL: if (build_options.opengl) DynLib else void = undefined,
 
     display: *h.wl_display = undefined,
+    output: ?*h.struct_wl_output = null,
     registry: *h.wl_registry = undefined,
     compositor: ?*h.wl_compositor = null,
     shm: ?*h.wl_shm = null,
@@ -134,6 +135,7 @@ pub var globals: struct {
     touch_ids: std.StaticBitSet(256) = .empty,
     touch_info: std.AutoHashMapUnmanaged(i32, struct { public_id: u8, window: *Window }) = .empty,
     clipboard_text: []const u8 = "",
+    refresh_rate: f32 = 0.0,
 
     drop: if (build_options.drop) struct {
         pending_drag_has_uri: bool = false,
@@ -653,6 +655,10 @@ pub const Window = struct {
         _ = c.wl_display_roundtrip(globals.display);
     }
 
+    pub fn getRefreshRate(_: *Window) ?f32 {
+        return if (globals.refresh_rate > 0) (globals.refresh_rate + 500.0) / 1000.0 else null;
+    }
+
     pub fn glCreateContext(self: *Window, options: wio.GlCreateContextOptions) !GlContext {
         return .{
             .context = try egl.createContext(
@@ -865,6 +871,8 @@ fn registryGlobal(_: ?*anyopaque, registry: ?*h.wl_registry, name: u32, interfac
         globals.data_device_manager = @ptrCast(h.wl_registry_bind(registry, name, &h.wl_data_device_manager_interface, @min(version, 1)));
     } else if (std.mem.eql(u8, interface, "xdg_activation_v1")) {
         globals.activation = @ptrCast(h.wl_registry_bind(registry, name, &h.xdg_activation_v1_interface, @min(version, 1)));
+    } else if (std.mem.eql(u8, interface, "wl_output")) {
+        globals.output = @ptrCast(h.wl_registry_bind(registry, name, &h.wl_output_interface, @min(version, 1)));
     }
 }
 
@@ -1450,6 +1458,22 @@ var libdecor_interface: h.libdecor_interface = .{
 
 fn libdecorError(_: ?*h.libdecor, _: h.libdecor_error, message: [*c]const u8) callconv(.c) void {
     log.err("{s}", .{message});
+}
+
+const output_listener: h.wl_pointer_listener = .{
+    .geometry = null,
+    .mode = outputMode,
+    .done = null,
+    .scale = null,
+    .name = null,
+    .description = null,
+};
+
+fn outputMode(_: ?*anyopaque, _: ?*h.struct_wl_output, flags: u32, _: i32, _: i32, refresh: i32) callconv(.c) void {
+    // WL_OUTPUT_MODE_CURRENT = 0x1
+    if ((flags & 0x1) != 0) {
+        globals.refresh_rate = refresh;
+    }
 }
 
 var libdecor_frame_interface: h.libdecor_frame_interface = .{

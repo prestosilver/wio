@@ -125,6 +125,11 @@ pub const Window = struct {
         _ = options;
     }
 
+    pub fn getRefreshRate(self: *Window) ?f32 {
+        _ = self;
+        return null;
+    }
+
     pub fn glCreateContext(self: *Window, options: wio.GlCreateContextOptions) !GlContext {
         _ = self;
         _ = options;

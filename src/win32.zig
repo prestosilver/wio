@@ -586,6 +586,64 @@ pub const Window = struct {
         _ = w.BitBlt(dc, x, y, width, height, framebuffer.dc, x, y, w.SRCCOPY);
     }
 
+    pub fn getRefreshRate(hwnd: anytype) ?f32 {
+        const win = struct {
+            const MONITOR_DEFAULTTONEAREST = 0x00000002;
+            const ENUM_CURRENT_SETTINGS: u32 = @bitCast(@as(i32, -1));
+
+            const RECT = extern struct { left: i32, top: i32, right: i32, bottom: i32 };
+            const MONITORINFOEXW = extern struct {
+                cbSize: u32 = @sizeOf(MONITORINFOEXW),
+                rcMonitor: RECT = undefined,
+                rcWork: RECT = undefined,
+                dwFlags: u32 = 0,
+                szDevice: [32]u16 = @splat(0),
+            };
+            const DEVMODEW = extern struct {
+                dmDeviceName: [32]u16 = @splat(0),
+                dmSpecVersion: u16 = 0,
+                dmDriverVersion: u16 = 0,
+                dmSize: u16 = @sizeOf(DEVMODEW),
+                dmDriverExtra: u16 = 0,
+                dmFields: u32 = 0,
+                _union: [16]u8 = @splat(0),
+                dmColor: i16 = 0,
+                dmDuplex: i16 = 0,
+                dmYResolution: i16 = 0,
+                dmTTOption: i16 = 0,
+                dmCollate: i16 = 0,
+                dmFormName: [32]u16 = @splat(0),
+                dmLogPixels: u16 = 0,
+                dmBitsPerPel: u32 = 0,
+                dmPelsWidth: u32 = 0,
+                dmPelsHeight: u32 = 0,
+                dmDisplayFlags: u32 = 0,
+                dmDisplayFrequency: u32 = 0,
+                dmICMMethod: u32 = 0,
+                dmICMIntent: u32 = 0,
+                dmMediaType: u32 = 0,
+                dmDitherType: u32 = 0,
+                dmReserved1: u32 = 0,
+                dmReserved2: u32 = 0,
+                dmPanningWidth: u32 = 0,
+                dmPanningHeight: u32 = 0,
+            };
+
+            extern "user32" fn MonitorFromWindow(hwnd: ?*anyopaque, dwFlags: u32) callconv(.winapi) ?*anyopaque;
+            extern "user32" fn GetMonitorInfoW(hMonitor: ?*anyopaque, lpmi: *MONITORINFOEXW) callconv(.winapi) i32;
+            extern "user32" fn EnumDisplaySettingsW(lpszDeviceName: ?[*:0]const u16, iModeNum: u32, lpDevMode: *DEVMODEW) callconv(.winapi) i32;
+        };
+
+        const monitor = win.MonitorFromWindow(@ptrCast(hwnd), win.MONITOR_DEFAULTTONEAREST) orelse return null;
+        var info: win.MONITORINFOEXW = .{};
+        if (win.GetMonitorInfoW(monitor, &info) == 0) return null;
+
+        var devmode: win.DEVMODEW = .{};
+        if (win.EnumDisplaySettingsW(@ptrCast(&info.szDevice), win.ENUM_CURRENT_SETTINGS, &devmode) == 0) return null;
+
+        return if (devmode.dmDisplayFrequency > 1) @floatFromInt(devmode.dmDisplayFrequency) else null;
+    }
+
     pub fn glCreateContext(self: *Window, options: wio.GlCreateContextOptions) !GlContext {
         return .{
             .rc = if (wgl.createContextAttribsARB) |createContextAttribsARB|

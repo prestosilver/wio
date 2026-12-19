@@ -358,6 +358,13 @@ pub const Window = union {
         }
     }
 
+    pub fn getRefreshRate(self: *Window) ?f32 {
+        return switch (active) {
+            .x11 => self.x11.getRefreshRate(),
+            .wayland => self.wayland.getRefreshRate(),
+        };
+    }
+
     pub fn glCreateContext(self: *Window, options: wio.GlCreateContextOptions) !GlContext {
         return switch (active) {
             .x11 => .{ .x11 = try self.x11.glCreateContext(options) },

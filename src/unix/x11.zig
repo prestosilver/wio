@@ -712,7 +712,7 @@ pub const Window = struct {
         self.draw_available_ns = @round(std.time.ns_per_s / rate);
     }
 
-    fn getRefreshRate(self: *Window) ?f32 {
+    pub fn getRefreshRate(self: *Window) ?f32 {
         const resources: *h.XRRScreenResources = c.XRRGetScreenResources(globals.display, self.window) orelse return null;
         defer c.XRRFreeScreenResources(resources);
         var mode_id: ?c_ulong = null;
