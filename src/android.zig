@@ -283,6 +283,10 @@ pub const Window = struct {
         }
     }
 
+    pub fn getRefreshRate(_: *Window) ?f32 {
+        return null;
+    }
+
     pub fn glCreateContext(_: *Window, options: wio.GlCreateContextOptions) !GlContext {
         return .{
             .context = try egl.createContext(
