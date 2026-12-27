@@ -27,6 +27,7 @@ public class WioActivity extends Activity implements SurfaceHolder.Callback, OnG
 
     native void onCreateNative();
     static native void onDestroyNative();
+    native void setWriteDir(String path);
     native void onWindowFocusChangedNative(boolean focused);
     static native void onTouchEventNative(int action, int id, int x, int y);
     static native void pushMouseEventNative(int x, int y, int buttons);
@@ -46,6 +47,7 @@ public class WioActivity extends Activity implements SurfaceHolder.Callback, OnG
     static native void onJoystickMotionEventNative(int id, int axis, float value, float min, float max);
     static native void onPermissionGrantedNative();
 
+
     Choreographer choreographer = Choreographer.getInstance();
     boolean drawAvailableEvents = false;
     InputManager inputManager;
@@ -53,7 +55,7 @@ public class WioActivity extends Activity implements SurfaceHolder.Callback, OnG
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
+        
         requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         WioSurfaceView view = new WioSurfaceView(this);
@@ -64,6 +66,9 @@ public class WioActivity extends Activity implements SurfaceHolder.Callback, OnG
 
         view.getHolder().addCallback(this);
         view.getViewTreeObserver().addOnGlobalLayoutListener(this);
+
+	String writeDir = this.getFilesDir().getAbsolutePath();
+	setWriteDir(writeDir);
 
         onCreateNative();
     }

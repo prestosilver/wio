@@ -7,11 +7,13 @@ const log = std.log.scoped(.wio);
 
 const LogWriter = struct {
     prio: c_int,
+    name: [*c]const u8,
     interface: std.Io.Writer,
 
-    pub fn init(prio: c_int, buffer: *[1023]u8) LogWriter {
+    pub fn init(prio: c_int, name: [*c]const u8, buffer: *[1023]u8) LogWriter {
         return .{
             .prio = prio,
+            .name = name,
             .interface = .{
                 .vtable = &.{
                     .drain = drain,
@@ -36,14 +38,14 @@ const LogWriter = struct {
     fn flush(writer: *std.Io.Writer) !void {
         const self: *LogWriter = @fieldParentPtr("interface", writer);
         const text = writer.buffered();
-        _ = c.__android_log_print(self.prio, null, "%.*s", text.len, text.ptr);
+        _ = c.__android_log_print(self.prio, self.name, "%.*s", text.len, text.ptr);
         writer.end = 0;
     }
 };
 
 pub fn logFn(comptime level: std.log.Level, comptime scope: @EnumLiteral(), comptime format: []const u8, args: anytype) void {
     const prio = switch (level) {
-        .err => c.ANDROID_LOG_ERROR,
+        .err => c.ANDROID_LOG_WARN,
         .warn => c.ANDROID_LOG_WARN,
         .info => c.ANDROID_LOG_INFO,
         .debug => c.ANDROID_LOG_DEBUG,
@@ -52,7 +54,7 @@ pub fn logFn(comptime level: std.log.Level, comptime scope: @EnumLiteral(), comp
     const prefix = if (scope == .default) "" else @tagName(scope) ++ ": ";
 
     var buffer: [1023]u8 = undefined;
-    var writer: LogWriter = .init(prio, &buffer);
+    var writer: LogWriter = .init(prio, @tagName(scope), &buffer);
     writer.interface.print(prefix ++ format, args) catch return;
     writer.interface.flush() catch return;
 }
@@ -668,6 +670,7 @@ const java = struct {
 
 const native = struct {
     const methods = [_]c.JNINativeMethod{
+        .{ .name = "setWriteDir", .signature = "(Ljava/lang/String;)V", .fnPtr = @ptrCast(@constCast(&setWriteDir)) },
         .{ .name = "onCreateNative", .signature = "()V", .fnPtr = @ptrCast(@constCast(&onCreate)) },
         .{ .name = "onDestroyNative", .signature = "()V", .fnPtr = @ptrCast(@constCast(&onDestroy)) },
         .{ .name = "onWindowFocusChangedNative", .signature = "(Z)V", .fnPtr = @ptrCast(@constCast(&onWindowFocusChanged)) },
@@ -881,6 +884,14 @@ const native = struct {
 
     fn pushPreviewCharEvent(_: *c.JNIEnv, _: c.jobject, codepoint: c.jint) callconv(.c) void {
         internal.sendEvent(event_fn_data, .{ .preview_char = std.math.cast(u21, codepoint) orelse return });
+    }
+
+    fn setWriteDir(env: *c.JNIEnv, _: c.jobject, path_j: c.jstring) callconv(.c) void {
+        const path_z = env.*.*.GetStringUTFChars.?(env, path_j, null).?;
+
+        std.log.info("cwd is now {s}", .{path_z});
+
+        std.Io.Threaded.chdir(std.mem.span(path_z)) catch unreachable;
     }
 
     fn onInputDeviceAdded(env: *c.JNIEnv, _: c.jobject, id: c.jint, descriptor: c.jstring, name: c.jstring, axes: c.jintArray, buttons: c.jintArray) callconv(.c) void {
