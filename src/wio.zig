@@ -165,6 +165,8 @@ pub const CreateWindowOptions = struct {
 
     drop_callback: ?Callback(DropData) = null,
 
+    display: ?Display = null,
+
     gl_options: ?GlOptions = null,
 };
 
@@ -266,6 +268,10 @@ pub const Window = struct {
     pub fn presentFramebuffer(self: *Window, framebuffer: *Framebuffer, options: PresentFramebufferOptions) void {
         assertFeature(.framebuffer);
         self.backend.presentFramebuffer(&framebuffer.backend, options);
+    }
+
+    pub fn setDisplay(self: *Window, display: Display) void {
+        self.backend.setDisplay(display);
     }
 
     /// `options` must be the same as passed in `CreateWindowOptions.gl_options`.
@@ -676,6 +682,10 @@ pub const Event = union(enum) {
     drop_position: Position,
     drop_end: void,
 
+    display_attach: Display,
+    /// called after display is deinit, useful for clearing in windows
+    display_dettach: Display,
+
     pub const Keys = struct {
         physical: Key,
         logical: Key,
@@ -893,6 +903,30 @@ pub const Key = enum(u8) {
     right_alt,
     right_gui,
     _,
+};
+
+pub const VideoMode = struct {
+    size: Size,
+    red_bits: u8,
+    green_bits: u8,
+    blue_bits: u8,
+    refresh_rate: f32,
+};
+
+pub const Display = struct {
+    backend: backend.Monitor,
+
+    pub fn getPhysicalSize(self: *Display, callback: Callback(Size)) void {
+        self.backend.getPhysicalSize(callback);
+    }
+
+    pub fn getVideoModes(self: *Display, callback: Callback([]const VideoMode)) void {
+        self.backend.getVideoModes(callback);
+    }
+
+    pub fn getPosition(self: *Display, callback: Callback(AbsolutePosition)) void {
+        self.backend.getPosition(callback);
+    }
 };
 
 fn assertFeature(feature: anytype) void {
